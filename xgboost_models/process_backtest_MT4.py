@@ -485,7 +485,7 @@ def kill_mt4():
 def filtre_horaire():
     try:
         now = datetime.now()
-        if int(now.strftime("%H")) < 6 and int(now.strftime("%H")) >= 23:
+        if int(now.strftime("%H")) < 6 and int(now.strftime("%H")) >= 0:
             # print ("Dans la tranche horaire : ",  now.strftime("%H"))
             return True
         else:
@@ -505,7 +505,7 @@ while True:
     asset_tab.sort(key=lambda a: not a["statut"])
 
     for asset in asset_tab: 
-        #browse_chart(asset["currency"], "start", "MetaTrader 4 IC Markets Global")
+        browse_chart(asset["currency"], "start", "MetaTrader 4 IC Markets Global")
 
         result_MT4 = process_MT4(asset["currency"], asset["spread"])
         if  (result_MT4):
