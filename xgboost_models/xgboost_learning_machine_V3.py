@@ -22,7 +22,18 @@ def learning_data_classifier(CSV_FILE, LEARNING_OUT):
 
     print(f"Nombre de trades : {len(df)}")
 
-   
+    print ("LONGUEUR : ", len (df))
+
+    if len (df) == 0:
+            print(f"❌ tb vide dans {CSV_FILE}")
+            print("Colonnes :", list(df.columns))
+            meta_package = {
+                'model': 0,
+                'features': 0,
+                'optimal_threshold': 0
+            }
+            joblib.dump(meta_package, LEARNING_OUT)
+            return None
 
     # ── Supprimer les NaN du target ──
 

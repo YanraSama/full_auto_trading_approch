@@ -13,6 +13,10 @@ from pathlib import Path
 from xgboost_learning_machine_V3 import learning_data_classifier
 from backtest_models import add_signal
 import numpy as np
+from pathlib import Path
+
+save_conf = []
+assets_config = {}
 
 def file_in_list(file_opti_base, info_opti_base, is_it_base_file, strip_or_no = True):
     with open(file_opti_base) as base:
@@ -44,10 +48,10 @@ def modify_text_file(path_file_start, lists, no_take_raw_file = True):
             if ( info_file_start[cell].split("=")[0] ) == info_s[0]:
                 info_file_start[cell] = info_file_start[cell].split("=")[0] + "=" + str(info_s[1])
                 verify += 1
-                print(info_file_start[cell])
 
-    if ( verify != len(lists) ):
-        raise ValueError("N'a pas modifié les dates !!!!")
+    if ( verify < len(lists) ):
+        print("nbr : ", verify, "    ", len(lists))
+        raise ValueError("Des valeurs n'ont pas été modifiés !!!!")
 
     if ( os.path.exists(path_file_start) ):
         os.remove(path_file_start)
@@ -58,8 +62,6 @@ def modify_text_file(path_file_start, lists, no_take_raw_file = True):
                 info_file_start[z] = info_file_start[z]+'\n'
 
             start_f.write(info_file_start[z])
-
-#def optimize_MT4():
 
 def déplacer_fichier(source, destination, file_src):
     buffer = 0
@@ -117,179 +119,235 @@ def process_MT4(test_asset, spread):
     path_launch                = find_good_folder(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal", "launch")
     path_file_set              = path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester" + r"\SE.set"
     path_file_start            = path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\start.txt"
-    date_two_month_ago         = (date.today() - relativedelta(months=2)).strftime("%Y.%m.%d")
+    date_two_month_ago         = (date.today() - relativedelta(days=10)).strftime("%Y.%m.%d")
     date_now                   = date.today().strftime("%Y.%m.%d")
-    date_two_years_ago         = (date.today() - relativedelta(months=4)).strftime("%Y.%m.%d")
+    date_two_years_ago         = (date.today() - relativedelta(months=1)).strftime("%Y.%m.%d")
 
     begin = date_two_years_ago
     end = date_two_month_ago
 
     begin_forward = date_two_month_ago
     end_forward = date_now
+    perf_backtest = 0
+    perf_forward  = 0
 
     print ("Temporalité : ", begin, "   ", end, "   ", begin_forward, "     ", end_forward)
 
-    set_backtest = [
-        ["forward_test", "0"],
-        ["CSV_write", "1"]
-    ]
+    try:
+
+        set_backtest = [
+            ["data_training_model", "1"],
+            ["forward_test", "0"],
+            ["CSV_write", "1"]
+        ]
 
 
-    print("Modification du fichier SE.set pour le backtest test.")
-    modify_text_file(path_file_set,  set_backtest, True)
+        print("Modification du fichier SE.set pour le backtest test.")
+        modify_text_file(path_file_set,  set_backtest, True)
 
 
-    params = [
-        ["TestFromDate", begin],
-        ["TestToDate", end],
-        ["TestSymbol", test_asset],
-        ["TestSpread", spread]
-    ]
+        params = [
+            ["TestFromDate", begin],
+            ["TestToDate", end],
+            ["TestSymbol", test_asset],
+            ["TestSpread", spread]
+        ]
 
-    modify_text_file(path_file_start,  params, True)
-    process = subprocess.Popen([ r"C:\Program Files (x86)\FTMO Global Markets MT4 Terminal\terminal.exe","start.txt"])
-    print("MT4 lancé.\t\t")
-
-
-    process.wait()      # Attendre que MT4 se termine
-    print("MT4 terminé.")
-
-    set_forward = [
-        ["forward_test", "1"],
-        ["CSV_write", "3"]
-    ]
-    print("Modification du fichier SE.set pour le forward test.")
-    modify_text_file(path_file_set,  set_forward, True)
-
-    params_forward = [
-        ["TestFromDate", begin_forward],
-        ["TestToDate", end_forward],
-        ["TestSymbol", test_asset],
-        ["TestSpread", spread]
-    ]
-
-    modify_text_file(path_file_start,  params_forward, True)
-    process = subprocess.Popen([ r"C:\Program Files (x86)\FTMO Global Markets MT4 Terminal\terminal.exe","start.txt"])
-    print("MT4 lancé.\t\t")
+        modify_text_file(path_file_start,  params, True)
+        process = subprocess.Popen([ r"C:\Program Files (x86)\MetaTrader 4 IC Markets Global\terminal.exe","start.txt"])
+        print("MT4 lancé.\t\t")
 
 
-    process.wait()      
-    print("MT4 terminé.")
+        process.wait()      # Attendre que MT4 se termine
+        print("MT4 terminé.")
 
-    nbr_files         = déplacer_fichier(Path(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester" + r"\files"), Path(path_absolute + folder_in_users + folder_in_project + r"\xgboost_models"), "datas_models_*")
-    nbr_forward_files = déplacer_fichier(Path(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester" + r"\files"), Path(path_absolute + folder_in_users + folder_in_project + r"\xgboost_models"), "forward_datas_*")
-    opti_files        = déplacer_fichier(Path(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester" + r"\files"), Path(path_absolute + folder_in_users + folder_in_project + r"\xgboost_models"),f"result_optimisation_{test_asset}.csv")
-    
-    seuil = []
-    best_set = []
-    print ("fichiers déplacé")
+        set_forward = [
+            ["data_training_model", "1"],
+            ["forward_test", "1"],
+            ["CSV_write", "3"]
+        ]
+        print("Modification du fichier SE.set pour le forward test.")
+        modify_text_file(path_file_set,  set_forward, True)
 
-    for x in range(nbr_files):
-        seuil.append(learning_data_classifier(f"datas_models_{x+1}.csv", f"xgboost_model_v3_package_{x+1}.pkl")) 
-        print ("SEUIL : ", seuil[x], "   ", x+1, "   ", nbr_files)
- 
-    for x in range(nbr_files):
-        add_signal(f"datas_models_{x+1}.csv", f"xgboost_model_v3_package_{x+1}.pkl")
+        params_forward = [
+            ["TestFromDate", begin_forward],
+            ["TestToDate", end_forward],
+            ["TestSymbol", test_asset],
+            ["TestSpread", spread]
+        ]
 
-    for x in range(nbr_forward_files):
-        add_signal(f"forward_datas_{x+1}.csv", f"xgboost_model_v3_package_{x+1}.pkl")
+        modify_text_file(path_file_start,  params_forward, True)
+        process = subprocess.Popen([ r"C:\Program Files (x86)\MetaTrader 4 IC Markets Global\terminal.exe","start.txt"])
+        print("MT4 lancé.\t\t")
 
-    for x in range(nbr_files):
-        df = pd.read_csv(f"datas_models_{x+1}.csv", sep=";", encoding="utf-8-sig", low_memory=False)
-        dt = pd.read_csv(f"forward_datas_{x+1}.csv", sep=";", encoding="utf-8-sig", low_memory=False)
 
-        if "entry_signal" in df.columns:
-            df_filtered = df[df["entry_signal"] > seuil[x]].copy()
-        else:
-            print("⚠️ Colonne win_rate introuvable, aucune filtration appliquée")
-            df_filtered = df.copy()
+        process.wait()      
+        print("MT4 terminé.")
 
-        if "entry_signal" in dt.columns:
-            dt_filtered = dt[dt["entry_signal"] > seuil[x]].copy()
-        else:
-            print("⚠️ Colonne win_rate introuvable, aucune filtration appliquée")
-            dt_filtered = df.copy()
-
+        nbr_files         = déplacer_fichier(Path(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester" + r"\files"), Path(path_absolute + folder_in_users + folder_in_project + r"\xgboost_models"), "datas_models_*")
+        nbr_forward_files = déplacer_fichier(Path(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester" + r"\files"), Path(path_absolute + folder_in_users + folder_in_project + r"\xgboost_models"), "forward_datas_*")
+        opti_files        = déplacer_fichier(Path(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester" + r"\files"), Path(path_absolute + folder_in_users + folder_in_project + r"\xgboost_models"),f"result_optimisation_{test_asset}.csv")
         
+        seuil = []
+        best_set = []
+        print ("fichiers déplacé")
 
-        perf_backtest = df_filtered["resultat"].sum()
-        perf_forward = dt_filtered["resultat"].sum()
+        for x in range(nbr_files):
+            df = pd.read_csv(f"datas_models_{x+1}.csv", sep=";", encoding="utf-8-sig", low_memory=False)
+            if len(df) == 0:
+                seuil.append(1)
+                continue
+            print ("XGBOOST : ", len(df), " ", f"xgboost_model_v3_package_{x+1}.pkl")
+            seuil.append(learning_data_classifier(f"datas_models_{x+1}.csv", f"xgboost_model_v3_package_{x+1}.pkl")) 
+            print ("SEUIL : ", seuil[x], "   ", x+1, "   ", nbr_files)
+    
+        for x in range(nbr_files):
+            df = pd.read_csv(f"datas_models_{x+1}.csv", sep=";", encoding="utf-8-sig", low_memory=False)
+            if len(df) == 0:
+                continue
+            add_signal(f"datas_models_{x+1}.csv", f"xgboost_model_v3_package_{x+1}.pkl")
 
-        if perf_backtest > 0 and perf_forward > perf_backtest/2:
-            best_set.append([x+1, perf_backtest + perf_forward])
+        for x in range(nbr_forward_files):
 
-        print ("infos perf : ", perf_backtest, "    ", seuil, "     ", best_set, "      ", perf_forward)
+            if not os.path.exists(f"datas_models_{x+1}.csv"):
+                continue
 
-    if best_set:
-        best_config = max(best_set, key=lambda row: row[1])
-        print("BEST CONF : ", best_config[0], best_config[1])
-    else:
-        print("⚠️ Aucune configuration valide trouvée (aucun backtest positif ou forward insuffisant) : ", perf_backtest, "    ", seuil, "     ", best_set, "      ", perf_forward)
+            df = pd.read_csv(f"datas_models_{x+1}.csv", sep=";", encoding="utf-8-sig", low_memory=False)
+            dt = pd.read_csv(f"forward_datas_{x+1}.csv", sep=";", encoding="utf-8-sig", low_memory=False) 
+            if len(dt) == 0 or len(df) == 0:
+                continue
+            add_signal(f"forward_datas_{x+1}.csv", f"xgboost_model_v3_package_{x+1}.pkl")
+
+        for x in range(nbr_files):
+            df = pd.read_csv(f"datas_models_{x+1}.csv", sep=";", encoding="utf-8-sig", low_memory=False)
+            dt = pd.read_csv(f"forward_datas_{x+1}.csv", sep=";", encoding="utf-8-sig", low_memory=False)               
+
+            if len(df) == 0 or len(dt) == 0:
+                print ("pas assez de trades")
+                continue
+
+            if "entry_signal" in df.columns:
+                df_filtered = df[df["entry_signal"] > seuil[x]].copy()
+            else:
+                print("⚠️ Colonne win_rate introuvable, aucune filtration appliquée")
+                df_filtered = df.copy()
+
+            if "entry_signal" in dt.columns:
+                dt_filtered = dt[dt["entry_signal"] > seuil[x]].copy()
+            else:
+                print("⚠️ Colonne win_rate introuvable, aucune filtration appliquée")
+                dt_filtered = df.copy()
+
+            if len(df_filtered) == 0 or len(dt_filtered) == 0:
+                print("⚠️ Aucune configuration valide trouvée (aucun backtest positif ou forward insuffisant) : ", perf_backtest, "    ", seuil, "     ", best_set, "      ", perf_forward)
+                assets_config.pop(test_asset, None)
+                continue
+
+            if len(df_filtered) < 10 or len(dt_filtered) < 2:
+                print ("pas assez de trades")
+                continue
+
+            positive_back  = df_filtered[df_filtered["resultat"] > 0].copy()
+            probabilte_back = (
+                0 if len(df_filtered) == 0
+                else len(positive_back) / len(df_filtered)
+            )
+
+            positive_forward  = dt_filtered[dt_filtered["resultat"] > 0].copy()
+            probabilte_forward = (
+                0 if len(dt_filtered) == 0
+                else len(positive_forward) / len(dt_filtered)
+            )
+
+            negative_back = df_filtered[df_filtered["resultat"] < 0].copy()
+            payoff_back   = abs((positive_back["resultat"].sum()/ len(positive_back)) / (negative_back["resultat"].sum()/ len(negative_back)))
+
+            negative_forward = dt_filtered[dt_filtered["resultat"] < 0].copy()
+            payoff_forward   = abs((positive_forward["resultat"].sum()/ len(positive_forward)) / (negative_forward["resultat"].sum()/ len(negative_forward)))
+
+            perf_backtest = df_filtered["resultat"].sum()
+            perf_forward = dt_filtered["resultat"].sum()
+
+            print ("Infos métrics : ", payoff_back, "   ", payoff_forward, "    ", probabilte_forward, "    ", probabilte_back, "   ", perf_backtest, "     ", perf_forward)
+
+            if payoff_back >= 1.5 and payoff_forward >= 1.5 and probabilte_forward >= 0.35 and probabilte_back >= 0.35 and perf_backtest > 0 and perf_forward > 0:
+            #if perf_backtest > 0 or perf_forward > 0:
+                best_set.append([x+1, perf_backtest + perf_forward])
+
+            #print ("infos perf : ", perf_backtest, "    ", seuil, "     ", best_set, "      ", perf_forward)
+
+        if best_set:
+            best_config = max(best_set, key=lambda row: row[1])
+            print("BEST CONF : ", best_config[0], best_config[1])
+        else:
+            print("⚠️ Aucune configuration valide trouvée (aucun backtest positif ou forward insuffisant) : ", perf_backtest, "    ", seuil, "     ", best_set, "      ", perf_forward)
+            assets_config.pop(test_asset, None)
+            suppression(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester\files")
+            return False
+
+        print ("best conf : ", best_config)
+
+        source = f"xgboost_model_v3_package_{best_config[0]}.pkl"
+        final = f"xgboost_model_v3_package{test_asset}.pkl"
+
+        os.replace(source, final)
+
+        df = pd.read_csv(f"result_optimisation_{test_asset}.csv", sep=";", encoding="latin-1", low_memory=False)
+
+        index_features = df.index[df['Combinaison'] == best_config[0]].tolist()
+
+        if not index_features:
+            raise ValueError("Combinaison introuvable dans le CSV")
+
+        idx = index_features[0]
+        now = datetime.now()
+
+        assets_config[test_asset] = create_asset_config(test_asset, df, idx, now)
+
+        for symbol, liste_config in assets_config.items():
+            print(f"\n=== Asset: {symbol} ===")
+            for cle, valeur in liste_config.items():
+                print(f"  {cle}: {valeur[0][1]}")
+                
+        print (f"Fichier bot_{test_asset}.set prêt à ètre lancé")
+
+        profile_set()
+
         suppression(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester\files")
-        return False
+        return True
 
-    source = f"xgboost_model_v3_package_{best_config[0]}.pkl"
-    final = f"xgboost_model_v3_package{test_asset}.pkl"
+    except Exception as e:
+        # reste dans le for → marché suivant
+        print(f"❌ Erreur de backtest [{test_asset}] : {e}")
+        suppression(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester\files")
+        raise
 
-    os.replace(source, final)
+#----------------------------------------------------------------------------------------------------------------------------------------
 
-    df = pd.read_csv(f"result_optimisation_{test_asset}.csv", sep=";", encoding="latin-1", low_memory=False)
+def create_asset_config(symbol, df, idx, now):
+    return {
+        symbol: [
+            ["symbol", symbol],
+            ["period", df["Period_EEP"].iloc[idx]],
+            ["MagicNumber", now.strftime("%Y%m%d%H%M%S")],
+            ["load_marketwatch", "false"],
+            ["wait_history", "1"],
+            ["forward_test", "0"],
+            ["live_xgboost_decision", "1"],
+            ["data_training_model", "1"],
+            ["CSV_write", "0"],
+            ["Period_EEP", df["Period_EEP"].iloc[idx]],
+            ["static_strat_hedge", df["static_strat_hedge"].iloc[idx]],
+            ["ModeST", df["ModeST"].iloc[idx]],
+            ["Mode_SS", df["Mode_SS"].iloc[idx]],
+            ["Stop_Strategique", df["Stop_Strategique"].iloc[idx]],
+            ["Management_Loss", df["Management_Loss"].iloc[idx]],
+            ["Break_Even", df["Break_Even"].iloc[idx]],
+            ["Reversal_Management", df["Reversal_Management"].iloc[idx]]
+        ]
+    }
 
-    index_features = df.index[df['Combinaison'] == best_config[0]].tolist()
-
-    if not index_features:
-        raise ValueError("Combinaison introuvable dans le CSV")
-
-    idx = index_features[0]
-
-    final_set = [
-        ["forward_test", "0"],
-        ["live_xgboost_decision", "1"],
-        ["CSV_write", "0"],
-        ["Period_EEP", df["Period_EEP"].iloc[idx]],
-        ["static_strat_hedge", df["static_strat_hedge"].iloc[idx]],
-        ["ModeST", df["ModeST"].iloc[idx]],
-        ["Mode_SS", df["Mode_SS"].iloc[idx]],
-        ["Stop_Strategique", df["Stop_Strategique"].iloc[idx]],
-        ["Management_Loss", df["Management_Loss"].iloc[idx]],
-        ["Break_Even", df["Break_Even"].iloc[idx]],
-        ["Reversal_Management", df["Reversal_Management"].iloc[idx]]
-    ]
-
-    shutil.copy2("SE.set", f"bot_{test_asset}.set")
-
-    path_final = path_absolute + folder_in_users + folder_in_project  + r"\xgboost_models" + rf"\bot_{test_asset}.set"
-
-    modify_text_file(path_final,  final_set, True)
-
-    print ("FINAL SET : ", final_set)
-
-    déplacer_fichier(Path(path_absolute + folder_in_users + folder_in_project + r"\xgboost_models"), Path(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_launch + r"\MQL4\Presets"), f"bot_{test_asset}.set")
-    print (f"Fichier bot_{test_asset}.set prêt à ètre lancé")
-
-    suppression(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester\files")
-    return True
 #----------------------------------------------------------------------------------------------------------------------------------------------------------
-
-def lancement_bot(file_set, symbol):
-
-    path_absolute              = r"C:\Users"
-    folder_in_users            = find_good_folder(path_absolute, "full_auto_trading_approch")
-    path_launch                = find_good_folder(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal", "launch")
-    path_file_set              = path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_launch
-
-    path_final = path_file_set + r"\launch.txt"
-
-    final_set = [
-        ["Symbol", symbol],
-        ["ExpertParameters", file_set]
-    ]
-
-    modify_text_file(path_final,  final_set, True)
-
-    process = subprocess.Popen([ r"C:\Program Files (x86)\FTMO Global Markets MT4 Terminal - 2\terminal.exe","launch.txt"])
-    return True
-
 
 def suppression(dossier):
 
@@ -299,11 +357,11 @@ def suppression(dossier):
         for f in Path(dossier).glob(motif):
             f.unlink()
 
-def browse_chart(test_asset):
+def browse_chart(test_asset, the_Path, soft):
 
     path_absolute              = r"C:\Users"
     folder_in_users            = find_good_folder(path_absolute, "full_auto_trading_approch")
-    path_num                   = find_good_folder(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal", "start")
+    path_num                   = find_good_folder(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal", the_Path)
     path_file_set              = path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num
 
     path_final = path_file_set + r"\browse_charts.txt"
@@ -313,7 +371,7 @@ def browse_chart(test_asset):
     ]
 
     modify_text_file(path_final,  final_set, True)
-    process = subprocess.Popen([ r"C:\Program Files (x86)\FTMO Global Markets MT4 Terminal\terminal.exe","browse_charts.txt"])
+    process = subprocess.Popen([ fr"C:\Program Files (x86)\{soft}\terminal.exe","browse_charts.txt"])
     print("MT4 Browse Chart lancé.\t\t")
 
 
@@ -322,20 +380,147 @@ def browse_chart(test_asset):
     
     return True
 
+def prepare_backtest (symbol_asset_tab):
 
-asset_tab = [
-               {"currency" : "GBPUSD", "spread" : 12}, {"currency" : "EURUSD", "spread" : 10}]#, {"currency" : "USDJPY", "spread" : 10}, {"currency" : "AUDUSD", "spread" : 10}, {"currency" : "USDCAD", "spread" : 15}, {"currency" : "NZDUSD", "spread" : 10}, {"currency" : "EURGBP", "spread" : 10}, {"currency" : "EURJPY", "spread" : 10}, {"currency" : "GBPJPY", "spread" : 20}, {"currency" : "AUDJPY", "spread" : 10},
-               #{"currency" : "AUDCAD", "spread" : 15}, {"currency" : "AUDCHF", "spread" : 12}, {"currency" : "AUDNZD", "spread" : 18}, {"currency" : "CADCHF", "spread" : 12}, {"currency" : "CADJPY", "spread" : 12}, {"currency" : "CHFJPY", "spread" : 25}, {"currency" : "EURAUD", "spread" : 18}, {"currency" : "EURCAD", "spread" : 18}, {"currency" : "EURNZD", "spread" : 23}, {"currency" : "GBPAUD", "spread" : 18},
-               #{"currency" : "GBPCAD", "spread" : 15}, {"currency" : "GBPCHF", "spread" : 15}, {"currency" : "NZDCAD", "spread" : 15}, {"currency" : "NZDCHF", "spread" : 15}, {"currency" : "NZDJPY", "spread" : 12}, 
-            #]
+    path_absolute              = r"C:\Users"
+    folder_in_users            = find_good_folder(path_absolute, "full_auto_trading_approch")
+    path_num                   = find_good_folder(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal", "launch")
+    path_file_set              = path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\MQL4\Files"
 
-for asset in asset_tab:
+    déplacer_fichier(Path(path_file_set), Path(path_absolute + folder_in_users + r"\full_auto_trading_approch\xgboost_models"), f"parameters.txt")
 
-    browse_chart(asset["currency"])
+    if os.path.exists(path_file_set + r"\parameters.txt") == False:
+        raise ValueError("Un fichier n'existe pas : ERROR --> parameters.txt")
 
-    if  (process_MT4(asset["currency"], asset["spread"])):
-   
-        if (lancement_bot ("bot_" + asset["currency"] + ".set", asset["currency"])):
+    with open(path_file_set + r"\parameters.txt", encoding="utf-8") as f:
+        lines = [ln.strip() for ln in f if ln.strip()]
+
+    for i in range(0, len(lines) - 1, 2):
+        currency = lines[i]
+        spread = int(lines[i + 1])
+
+        existe = any(a["currency"] == currency for a in symbol_asset_tab)
+
+        if not existe:
+            symbol_asset_tab.append({"currency": currency, "spread": spread, "statut" : False})
+        else:
+            for a in symbol_asset_tab:
+                        if a["currency"] == currency:
+                            a["spread"] = spread
+                            break
+
+    print(f"{len(asset_tab)} assets chargés")
+
+
+def profile_set ():
+
+    path_absolute              = r"C:\Users"
+    folder_in_users            = find_good_folder(path_absolute, "full_auto_trading_approch")
+    path_num                   = find_good_folder(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal", "launch")
+    path_file_set              = path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\profiles\Bots_auto"   
+
+    chart_set = [
+        ["period", 30],
+        ["name", 0],
+    ]
+
+    a_garder = {
+        "MarketWatch.chr",
+        "order.wnd",
+    }
+ 
+    kill_mt4()
+
+    for f in Path(path_file_set).iterdir():
+        if f.is_file() and f.name not in a_garder:
+            f.unlink()
+            print(f"Supprimé : {f.name}")
+
+    for symbol, config in assets_config.items():
+
+        for cle, valeur in config.items(): 
+
+            print ("Check conf : ", valeur)
+
+            src = os.path.join(path_file_set, "MarketWatch.chr")
+            dst = os.path.join(path_file_set, f"{symbol}.chr")
+
+            cl1 = os.path.join(path_file_set, f"{symbol}_1.chr")
+            cl2 = os.path.join(path_file_set, f"{symbol}_2.chr")
+            cl3 = os.path.join(path_file_set, f"{symbol}_3.chr")     
+
+            if os.path.exists(path_file_set + fr"\{symbol}.chr") == True :
+                modify_text_file(path_file_set + fr"\{symbol}.chr", valeur, True)
+            else:
+                shutil.copy2(src, dst)
+                modify_text_file(path_file_set + fr"\{symbol}.chr", valeur, True)
+
+            for motif in (f"{symbol}_",):
+                for f in Path(path_file_set).glob(motif):
+                    f.unlink()
+
+            shutil.copy2(dst, cl1)
+            shutil.copy2(dst, cl2)
+            shutil.copy2(dst, cl3)
+
+            modify_text_file(path_file_set + fr"\{symbol}_1.chr", chart_set, True)
+            chart_set[0][1] = 60
+            print ("infos chart 2 : ", chart_set)
+            modify_text_file(path_file_set + fr"\{symbol}_2.chr", chart_set, True)
+            chart_set[0][1] = 240
+            print ("infos chart 2 : ", chart_set)
+            modify_text_file(path_file_set + fr"\{symbol}_3.chr", chart_set, True)
+
+            for motif in ("chart*",):
+                for f in Path(path_file_set).glob(motif):
+                    f.unlink()  
+
+    subprocess.Popen([ fr"C:\Program Files (x86)\MetaTrader 4 IC Markets Global - 2\terminal.exe","launch_profile.txt"])
+
+def kill_mt4():
+    subprocess.run(
+        ["taskkill", "/F", "/IM", "terminal.exe"],
+        capture_output=True,
+    )
+    time.sleep(2)
+
+def filtre_horaire():
+    try:
+        return True
+        now = datetime.now()
+        if int(now.strftime("%H")) < 6 and int(now.strftime("%H")) >= 23:
+            # print ("Dans la tranche horaire : ",  now.strftime("%H"))
+            return True
+        else:
+            # print ("En dehors de la tranche horaire : ",  now.strftime("%H"))
+            return False
+            
+    except Exception as e:
+        print(f"❌ Erreur fonction horaire : {e}")
+        return 0  
+
+
+asset_tab = []
+
+while True:
+    prepare_backtest(asset_tab)
+
+    asset_tab.sort(key=lambda a: not a["statut"])
+
+    for asset in asset_tab: 
+        #browse_chart(asset["currency"], "start", "MetaTrader 4 IC Markets Global")
+
+        result_MT4 = process_MT4(asset["currency"], asset["spread"])
+        if  (result_MT4):
+            asset["statut"] = True
             print ("Process terminé, bot lancé")
 
-#nbr_forward_files = déplacer_fichier(Path(r"C:\Users\rayan\AppData\Roaming\MetaQuotes\Terminal\56EE5B2C68594C11EBC44B2E705CB8B7\tester\files"), Path(r"C:\Users\rayan\Desktop\full_auto_trading_approch\xgboost_models"), "forward_datas_*")
+        else:
+            asset["statut"] = False
+            print ("Process terminé, aucune conbinaison trouvé")
+
+    if filtre_horaire():
+        profile_set()
+
+    else:
+        print ("en attente de la fin de la session")
