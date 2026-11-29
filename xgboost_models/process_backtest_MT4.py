@@ -311,8 +311,6 @@ def process_MT4(test_asset, spread):
                 
         print (f"Fichier bot_{test_asset}.set prêt à ètre lancé")
 
-        profile_set()
-
         suppression(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester\files")
         return True
 
@@ -486,7 +484,6 @@ def kill_mt4():
 
 def filtre_horaire():
     try:
-        return True
         now = datetime.now()
         if int(now.strftime("%H")) < 6 and int(now.strftime("%H")) >= 23:
             # print ("Dans la tranche horaire : ",  now.strftime("%H"))
