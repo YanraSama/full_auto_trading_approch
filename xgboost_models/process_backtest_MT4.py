@@ -119,9 +119,9 @@ def process_MT4(test_asset, spread):
     path_launch                = find_good_folder(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal", "launch")
     path_file_set              = path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester" + r"\SE.set"
     path_file_start            = path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\start.txt"
-    date_two_month_ago         = (date.today() - relativedelta(days=10)).strftime("%Y.%m.%d")
+    date_two_month_ago         = (date.today() - relativedelta(years=1)).strftime("%Y.%m.%d")
     date_now                   = date.today().strftime("%Y.%m.%d")
-    date_two_years_ago         = (date.today() - relativedelta(months=1)).strftime("%Y.%m.%d")
+    date_two_years_ago         = (date.today() - relativedelta(months=3)).strftime("%Y.%m.%d")
 
     begin = date_two_years_ago
     end = date_two_month_ago

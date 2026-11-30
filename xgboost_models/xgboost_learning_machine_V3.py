@@ -39,6 +39,12 @@ def learning_data_classifier(CSV_FILE, LEARNING_OUT):
 
     df_train = df.dropna(subset=["target"]).reset_index(drop=True)
 
+    if len(df_train) == 0:
+        print(f"❌ Dataset vide après dropna dans {CSV_FILE}")
+        meta_package = {'model': None, 'features': [], 'optimal_threshold': 0.5}
+        joblib.dump(meta_package, LEARNING_OUT)
+        return None
+
     df_train["target"] = df_train["target"].astype(int)  # 0 / 1 strict
 
  
@@ -47,6 +53,16 @@ def learning_data_classifier(CSV_FILE, LEARNING_OUT):
 
     print("Distribution target :\n", df_train["target"].value_counts(normalize=True) * 100)
 
+    MIN_SAMPLES = 30   # minimum raisonnable pour un modèle utile
+    if len(df_train) < MIN_SAMPLES:
+        print(f"⚠️ Seulement {len(df_train)} samples — trop peu pour entraîner (min={MIN_SAMPLES})")
+        meta_package = {
+            'model': None,
+            'features': [],
+            'optimal_threshold': 0.5
+        }
+        joblib.dump(meta_package, LEARNING_OUT)
+        return None
  
 
     feature_cols = [
