@@ -120,7 +120,7 @@ def process_MT4(test_asset, spread):
     path_file_set              = path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester" + r"\SE.set"
     path_file_start            = path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\start.txt"
     date_two_month_ago         = (date.today() - relativedelta(years=1)).strftime("%Y.%m.%d")
-    date_now                   = date.today().strftime("%Y.%m.%d")
+    date_now                   =  date.today().strftime("%Y.%m.%d")
     date_two_years_ago         = (date.today() - relativedelta(months=3)).strftime("%Y.%m.%d")
 
     begin = date_two_years_ago
@@ -243,7 +243,7 @@ def process_MT4(test_asset, spread):
                 assets_config.pop(test_asset, None)
                 continue
 
-            if len(df_filtered) < 10 or len(dt_filtered) < 2:
+            if len(df_filtered) < 100 or len(dt_filtered) < 30:
                 print ("pas assez de trades")
                 continue
 
