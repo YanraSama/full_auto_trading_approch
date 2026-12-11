@@ -11,9 +11,11 @@ from dateutil.relativedelta import relativedelta
 import shutil
 from pathlib import Path
 from xgboost_learning_machine_V3 import learning_data_classifier
+#from xgboost_learning_machine_optuna import learning_data_classifier
 from backtest_models import add_signal
 import numpy as np
 from pathlib import Path
+import joblib
 
 save_conf = []
 assets_config = {}
@@ -119,9 +121,9 @@ def process_MT4(test_asset, spread):
     path_launch                = find_good_folder(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal", "launch")
     path_file_set              = path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester" + r"\SE.set"
     path_file_start            = path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\start.txt"
-    date_two_month_ago         = (date.today() - relativedelta(years=1)).strftime("%Y.%m.%d")
+    date_two_month_ago         = (date.today() - relativedelta(months=3)).strftime("%Y.%m.%d")
     date_now                   =  date.today().strftime("%Y.%m.%d")
-    date_two_years_ago         = (date.today() - relativedelta(months=3)).strftime("%Y.%m.%d")
+    date_two_years_ago         = (date.today() - relativedelta(years=1)).strftime("%Y.%m.%d")
 
     begin = date_two_years_ago
     end = date_two_month_ago
@@ -194,8 +196,9 @@ def process_MT4(test_asset, spread):
 
         for x in range(nbr_files):
             df = pd.read_csv(f"datas_models_{x+1}.csv", sep=";", encoding="utf-8-sig", low_memory=False)
-            if len(df) == 0:
+            if len(df) < 0:
                 seuil.append(1)
+                joblib.dump({'model': None, 'features': [], 'optimal_threshold': 1.0}, f"xgboost_model_v3_package_{x+1}.pkl")
                 continue
             print ("XGBOOST : ", len(df), " ", f"xgboost_model_v3_package_{x+1}.pkl")
             seuil.append(learning_data_classifier(f"datas_models_{x+1}.csv", f"xgboost_model_v3_package_{x+1}.pkl")) 
@@ -239,12 +242,12 @@ def process_MT4(test_asset, spread):
                 dt_filtered = df.copy()
 
             if len(df_filtered) == 0 or len(dt_filtered) == 0:
-                print("⚠️ Aucune configuration valide trouvée (aucun backtest positif ou forward insuffisant) : ", perf_backtest, "    ", seuil, "     ", best_set, "      ", perf_forward)
+                print("⚠️ Filtre invalide : ", best_set)
                 assets_config.pop(test_asset, None)
                 continue
 
-            if len(df_filtered) < 100 or len(dt_filtered) < 30:
-                print ("pas assez de trades")
+            if len(df_filtered) < 75 or len(dt_filtered) < 20:
+                print ("pas assez de trades  ", len(df_filtered), "     ", len(dt_filtered))
                 continue
 
             positive_back  = df_filtered[df_filtered["resultat"] > 0].copy()
@@ -268,9 +271,11 @@ def process_MT4(test_asset, spread):
             perf_backtest = df_filtered["resultat"].sum()
             perf_forward = dt_filtered["resultat"].sum()
 
+            print ("TAB COMBINAISONS : ", assets_config)
             print ("Infos métrics : ", payoff_back, "   ", payoff_forward, "    ", probabilte_forward, "    ", probabilte_back, "   ", perf_backtest, "     ", perf_forward)
+            print ("Condition métrics : ", payoff_back >= 1.25, "   ", payoff_forward >= 1.25, "    ", probabilte_forward >= 0.35, "    ", probabilte_back >= 0.35, "   ", perf_backtest > 0, "     ", perf_forward >= perf_backtest/6)
 
-            if payoff_back >= 1.5 and payoff_forward >= 1.5 and probabilte_forward >= 0.35 and probabilte_back >= 0.35 and perf_backtest > 0 and perf_forward > 0:
+            if payoff_back >= 1.25 and payoff_forward >= 1.25 and probabilte_forward >= 0.35 and probabilte_back >= 0.35 and perf_backtest > 0 and perf_forward >= perf_backtest/6:
             #if perf_backtest > 0 or perf_forward > 0:
                 best_set.append([x+1, perf_backtest + perf_forward])
 
@@ -317,7 +322,8 @@ def process_MT4(test_asset, spread):
     except Exception as e:
         # reste dans le for → marché suivant
         print(f"❌ Erreur de backtest [{test_asset}] : {e}")
-        suppression(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester\files")
+        #suppression(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester\files")
+        #return False
         raise
 
 #----------------------------------------------------------------------------------------------------------------------------------------
@@ -505,6 +511,7 @@ while True:
     asset_tab.sort(key=lambda a: not a["statut"])
 
     for asset in asset_tab: 
+
         browse_chart(asset["currency"], "start", "MetaTrader 4 IC Markets Global")
 
         result_MT4 = process_MT4(asset["currency"], asset["spread"])
@@ -516,8 +523,8 @@ while True:
             asset["statut"] = False
             print ("Process terminé, aucune conbinaison trouvé")
 
-    if filtre_horaire():
-        profile_set()
+        if filtre_horaire():
+            profile_set()
 
     else:
         print ("en attente de la fin de la session")
