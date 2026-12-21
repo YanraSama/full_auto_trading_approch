@@ -523,8 +523,8 @@ while True:
             asset["statut"] = False
             print ("Process terminé, aucune conbinaison trouvé")
 
-        if filtre_horaire():
-            profile_set()
+        #if filtre_horaire():
+        profile_set()
 
     else:
         print ("en attente de la fin de la session")
