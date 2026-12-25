@@ -16,9 +16,30 @@ from backtest_models import add_signal
 import numpy as np
 from pathlib import Path
 import joblib
+import requests
+from dotenv import load_dotenv
+
+TELEGRAM_TOKEN = '8683705858:AAG8wu7H7GMKccksLQFxiXsGlq63h1PYUPU'
+TELEGRAM_CHAT_ID = '8483503112'
 
 save_conf = []
 assets_config = {}
+
+def send_telegram(message):
+
+    url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
+
+    payload = {
+        "chat_id": TELEGRAM_CHAT_ID,
+        "text": message
+    }
+
+    try:
+        requests.post(url, json=payload)
+    except Exception as e:
+        print("Erreur Telegram :", e)
+ 
+
 
 def file_in_list(file_opti_base, info_opti_base, is_it_base_file, strip_or_no = True):
     with open(file_opti_base) as base:
@@ -192,6 +213,7 @@ def process_MT4(test_asset, spread):
         
         seuil = []
         best_set = []
+        auc     = []
         print ("fichiers déplacé")
 
         for x in range(nbr_files):
@@ -201,12 +223,21 @@ def process_MT4(test_asset, spread):
                 joblib.dump({'model': None, 'features': [], 'optimal_threshold': 1.0}, f"xgboost_model_v3_package_{x+1}.pkl")
                 continue
             print ("XGBOOST : ", len(df), " ", f"xgboost_model_v3_package_{x+1}.pkl")
-            seuil.append(learning_data_classifier(f"datas_models_{x+1}.csv", f"xgboost_model_v3_package_{x+1}.pkl")) 
-            print ("SEUIL : ", seuil[x], "   ", x+1, "   ", nbr_files)
+            current_seuil, current_auc = learning_data_classifier(f"datas_models_{x+1}.csv", f"xgboost_model_v3_package_{x+1}.pkl")
+
+            if current_seuil is None:
+                seuil.append(1)
+                auc.append(current_auc)
+                joblib.dump({'model': None, 'features': [], 'optimal_threshold': 1.0}, f"xgboost_model_v3_package_{x+1}.pkl")
+            else:
+                seuil.append(current_seuil)
+                auc.append(current_auc)
+            #seuil.append(learning_data_classifier(f"datas_models_{x+1}.csv", f"xgboost_model_v3_package_{x+1}.pkl")) 
+            print ("SEUIL : ", auc[x], "    ", seuil[x], "   ", x+1, "   ", nbr_files)
     
         for x in range(nbr_files):
             df = pd.read_csv(f"datas_models_{x+1}.csv", sep=";", encoding="utf-8-sig", low_memory=False)
-            if len(df) == 0:
+            if len(df) == 0 or seuil[x] == 1:
                 continue
             add_signal(f"datas_models_{x+1}.csv", f"xgboost_model_v3_package_{x+1}.pkl")
 
@@ -217,7 +248,7 @@ def process_MT4(test_asset, spread):
 
             df = pd.read_csv(f"datas_models_{x+1}.csv", sep=";", encoding="utf-8-sig", low_memory=False)
             dt = pd.read_csv(f"forward_datas_{x+1}.csv", sep=";", encoding="utf-8-sig", low_memory=False) 
-            if len(dt) == 0 or len(df) == 0:
+            if len(dt) == 0 or len(df) == 0 or seuil[x] == 1:
                 continue
             add_signal(f"forward_datas_{x+1}.csv", f"xgboost_model_v3_package_{x+1}.pkl")
 
@@ -225,8 +256,8 @@ def process_MT4(test_asset, spread):
             df = pd.read_csv(f"datas_models_{x+1}.csv", sep=";", encoding="utf-8-sig", low_memory=False)
             dt = pd.read_csv(f"forward_datas_{x+1}.csv", sep=";", encoding="utf-8-sig", low_memory=False)               
 
-            if len(df) == 0 or len(dt) == 0:
-                print ("pas assez de trades")
+            if len(df) == 0 or len(dt) == 0 or seuil[x] == 1:
+                print ("pas assez de trades ou modèle peu fiable")
                 continue
 
             if "entry_signal" in df.columns:
@@ -283,14 +314,24 @@ def process_MT4(test_asset, spread):
 
         if best_set:
             best_config = max(best_set, key=lambda row: row[1])
-            print("BEST CONF : ", best_config[0], best_config[1])
+            print("BEST CONF : ", best_config[1], "$  AUC : ", auc[best_config[0]-1], "   SEUIL : ", seuil[best_config[0]-1])
         else:
             print("⚠️ Aucune configuration valide trouvée (aucun backtest positif ou forward insuffisant) : ", perf_backtest, "    ", seuil, "     ", best_set, "      ", perf_forward)
             assets_config.pop(test_asset, None)
             suppression(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester\files")
             return False
 
-        print ("best conf : ", best_config)
+        #print ("best conf : ", best_config)
+
+        send_telegram(
+            f"""
+        💰 New Market Found  {test_asset}
+            Perf : {best_config[1]}$
+            AUC : {auc[best_config[0]-1]}
+            SEUIL : {seuil[best_config[0]-1]}
+        """
+        )  
+        
 
         source = f"xgboost_model_v3_package_{best_config[0]}.pkl"
         final = f"xgboost_model_v3_package{test_asset}.pkl"
@@ -511,6 +552,12 @@ while True:
     asset_tab.sort(key=lambda a: not a["statut"])
 
     for asset in asset_tab: 
+        print ("send message : ", asset["currency"])
+        send_telegram(
+            f"""
+        💰 New Backtest currently initialiser for  {asset["currency"]} {asset["spread"]}
+        """
+        )  
 
         browse_chart(asset["currency"], "start", "MetaTrader 4 IC Markets Global")
 
@@ -523,8 +570,8 @@ while True:
             asset["statut"] = False
             print ("Process terminé, aucune conbinaison trouvé")
 
-        #if filtre_horaire():
-        profile_set()
+        if filtre_horaire():
+            profile_set()
 
     else:
         print ("en attente de la fin de la session")

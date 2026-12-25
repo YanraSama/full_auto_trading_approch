@@ -33,7 +33,7 @@ def learning_data_classifier(CSV_FILE, LEARNING_OUT):
                 'optimal_threshold': 0
             }
             joblib.dump(meta_package, LEARNING_OUT)
-            return None
+            return None, None
 
     # ── Supprimer les NaN du target ──
 
@@ -43,7 +43,7 @@ def learning_data_classifier(CSV_FILE, LEARNING_OUT):
         print(f"❌ Dataset vide après dropna dans {CSV_FILE}")
         meta_package = {'model': None, 'features': [], 'optimal_threshold': 0.5}
         joblib.dump(meta_package, LEARNING_OUT)
-        return None
+        return None, None
 
     df_train["target"] = df_train["target"].astype(int)  # 0 / 1 strict
 
@@ -62,7 +62,7 @@ def learning_data_classifier(CSV_FILE, LEARNING_OUT):
             'optimal_threshold': 0.5
         }
         joblib.dump(meta_package, LEARNING_OUT)
-        return None
+        return None, None
  
 
     feature_cols = [
@@ -83,7 +83,7 @@ def learning_data_classifier(CSV_FILE, LEARNING_OUT):
 
     feature_cols = [f for f in feature_cols if f in df_train.columns]
 
-    print(f"\nFeatures utilisées ({len(feature_cols)}) : {feature_cols}")
+    #print(f"\nFeatures utilisées ({len(feature_cols)}) : {feature_cols}")
 
  
 
@@ -223,7 +223,7 @@ def learning_data_classifier(CSV_FILE, LEARNING_OUT):
 
         best_thresholds_financial.append(seuil_optimal_fold)
 
-        print(f"Fold {fold} AUC : {auc:.4f} | Seuil Opti Financier : {seuil_optimal_fold:.3f} (Profit: {meilleur_profit_fold:.1f}R)")
+        #print(f"Fold {fold} AUC : {auc:.4f} | Seuil Opti Financier : {seuil_optimal_fold:.3f} (Profit: {meilleur_profit_fold:.1f}R)")
 
  
 
@@ -243,7 +243,7 @@ def learning_data_classifier(CSV_FILE, LEARNING_OUT):
 
     print(f"\n=== AUC moyen : {np.mean(auc_scores):.4f} (± {np.std(auc_scores):.4f}) ===")
 
-    print(f"=== SEUIL OPTIMAL MOYEN (Optimisation financière) : {seuil_moyen_financier:.3f} ===")
+    #print(f"=== SEUIL OPTIMAL MOYEN (Optimisation financière) : {seuil_moyen_financier:.3f} ===")
 
  
 
@@ -255,7 +255,7 @@ def learning_data_classifier(CSV_FILE, LEARNING_OUT):
 
     seuil_youden = thresholds[youden_idx]
 
-    print(f"=== SEUIL OPTIMAL STATISTIQUE (Indice de Youden - Dernier fold) : {seuil_youden:.3f} ===")
+    #print(f"=== SEUIL OPTIMAL STATISTIQUE (Indice de Youden - Dernier fold) : {seuil_youden:.3f} ===")
 
  
 
@@ -273,10 +273,9 @@ def learning_data_classifier(CSV_FILE, LEARNING_OUT):
 
     print(f"AUC      : {roc_auc_score(last_y_test, last_proba):.4f}")
 
-    print(classification_report(last_y_test, pred_final, zero_division=0))
+    #print(classification_report(last_y_test, pred_final, zero_division=0))
 
-    print("Matrice de confusion :\n", confusion_matrix(last_y_test, pred_final))
-
+    #print("Matrice de confusion :\n", confusion_matrix(last_y_test, pred_final))
  
 
     # Profit total sur le dernier fold avec ce seuil automatique
@@ -315,9 +314,12 @@ def learning_data_classifier(CSV_FILE, LEARNING_OUT):
 
     print(f"\n✅ Package Modèle + Seuil automatique sauvegardé : {LEARNING_OUT}")
 
-   
+    if roc_auc_score(last_y_test, last_proba) < 0.55:
+        print ("AUC value not enough : ", roc_auc_score(last_y_test, last_proba))
+        return None, roc_auc_score(last_y_test, last_proba)
 
-    return seuil_final
+
+    return seuil_final, roc_auc_score(last_y_test, last_proba)
 
  
-#learning_data_classifier("datas_models_1.csv", "xgboost_model_v3_package.pkl")
+learning_data_classifier("datas_models_1.csv", "xgboost_learning_machine_V3.pkl")
