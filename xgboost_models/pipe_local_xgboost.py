@@ -26,7 +26,7 @@ import win32pipe
 
 PIPE = r"\\.\pipe\PipeXgboost"
 ENCODING = "utf-8"
-NB_LISTENERS = 4              # instances toujours en attente (ce n'est PAS une limite d'EA)
+NB_LISTENERS = 16              # instances toujours en attente (ce n'est PAS une limite d'EA)
 MAX_LINE_BYTES = 1_000_000    # protection : message sans fin de ligne
 VERBOSE = False               # True pour afficher chaque message reçu
 
