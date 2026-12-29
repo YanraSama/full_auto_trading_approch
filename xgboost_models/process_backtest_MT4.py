@@ -19,11 +19,11 @@ import joblib
 import requests
 from dotenv import load_dotenv
 
-TELEGRAM_TOKEN = XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-TELEGRAM_CHAT_ID = XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+TELEGRAM_TOKEN = '8683705858:AAG8wu7H7GMKccksLQFxiXsGlq63h1PYUPU'
+TELEGRAM_CHAT_ID = '8483503112'
 
-save_conf = []
 assets_config = {}
+assets_erased = []
 
 def send_telegram(message):
 
@@ -142,9 +142,9 @@ def process_MT4(test_asset, spread):
     path_launch                = find_good_folder(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal", "launch")
     path_file_set              = path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester" + r"\SE.set"
     path_file_start            = path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\start.txt"
-    date_two_month_ago         = (date.today() - relativedelta(months=3)).strftime("%Y.%m.%d")
+    date_two_month_ago         = (date.today() - relativedelta(months=1)).strftime("%Y.%m.%d")
     date_now                   =  date.today().strftime("%Y.%m.%d")
-    date_two_years_ago         = (date.today() - relativedelta(years=1)).strftime("%Y.%m.%d")
+    date_two_years_ago         = (date.today() - relativedelta(months=2)).strftime("%Y.%m.%d")
 
     begin = date_two_years_ago
     end = date_two_month_ago
@@ -319,6 +319,8 @@ def process_MT4(test_asset, spread):
             print("⚠️ Aucune configuration valide trouvée (aucun backtest positif ou forward insuffisant) : ", perf_backtest, "    ", seuil, "     ", best_set, "      ", perf_forward)
             assets_config.pop(test_asset, None)
             suppression(path_absolute + folder_in_users + r"\AppData\Roaming\MetaQuotes\Terminal" + path_num + r"\tester\files")
+            if not test_asset in assets_erased:
+                assets_erased.append(test_asset)
             return False
 
         #print ("best conf : ", best_config)
@@ -477,9 +479,16 @@ def profile_set ():
     kill_mt4()
 
     for f in Path(path_file_set).iterdir():
-        if f.is_file() and f.name not in a_garder:
+        if f.is_file() and (f.name.startswith("chart") or any(f.name.startswith(a) for a in assets_erased)):
             f.unlink()
             print(f"Supprimé : {f.name}")
+
+    assets_erased.clear()
+
+    #for f in Path(path_file_set).iterdir():
+    #    if f.is_file() and f.name not in a_garder:
+    #        f.unlink()
+    #        print(f"Supprimé : {f.name}")
 
     for symbol, config in assets_config.items():
 
@@ -570,8 +579,8 @@ while True:
             asset["statut"] = False
             print ("Process terminé, aucune conbinaison trouvé")
 
-        if filtre_horaire():
-            profile_set()
+        #if filtre_horaire():
+        profile_set()
 
     else:
         print ("en attente de la fin de la session")

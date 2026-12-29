@@ -322,4 +322,4 @@ def learning_data_classifier(CSV_FILE, LEARNING_OUT):
     return seuil_final, roc_auc_score(last_y_test, last_proba)
 
  
-learning_data_classifier("datas_models_1.csv", "xgboost_learning_machine_V3.pkl")
+#learning_data_classifier("datas_models_1.csv", "xgboost_learning_machine_V3.pkl")
