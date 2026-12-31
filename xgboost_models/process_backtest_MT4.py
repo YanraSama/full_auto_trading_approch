@@ -18,9 +18,10 @@ from pathlib import Path
 import joblib
 import requests
 from dotenv import load_dotenv
+from itertools import pairwise
 
-TELEGRAM_TOKEN = XXXXXXXXXXXXXXXXXXXXXXXXXX
-TELEGRAM_CHAT_ID = XXXXX
+TELEGRAM_TOKEN = '8683705858:AAG8wu7H7GMKccksLQFxiXsGlq63h1PYUPU'
+TELEGRAM_CHAT_ID = '8483503112'
 
 assets_config = {}
 assets_erased = []
@@ -458,6 +459,16 @@ def prepare_backtest (symbol_asset_tab):
 
     print(f"{len(asset_tab)} assets chargés")
 
+def maj_asset_backtest (save, asset):
+    if save:
+        with open("asset.txt", "w", encoding="utf-8") as f:
+            f.write(asset)
+            return True
+    else:
+        with open("asset.txt", encoding="utf-8") as f:
+            return f.readline().rstrip("\n")
+
+    return False
 
 def profile_set ():
 
@@ -555,32 +566,54 @@ def filtre_horaire():
 
 asset_tab = []
 
+commencer = False
+
+currency_saved = maj_asset_backtest(False, "")
+
 while True:
     prepare_backtest(asset_tab)
 
     asset_tab.sort(key=lambda a: not a["statut"])
 
-    for asset in asset_tab: 
-        print ("send message : ", asset["currency"])
-        send_telegram(
-            f"""
-        💰 New Backtest currently initialiser for  {asset["currency"]} {asset["spread"]}
-        """
-        )  
+    for asset in asset_tab:
+        
+        if asset["currency"] == currency_saved or currency_saved == "":
+            commencer = True
 
-        browse_chart(asset["currency"], "start", "MetaTrader 4 IC Markets Global")
+        if commencer:
 
-        result_MT4 = process_MT4(asset["currency"], asset["spread"])
-        if  (result_MT4):
-            asset["statut"] = True
-            print ("Process terminé, bot lancé")
+            print ("send message : ", asset["currency"])
+            send_telegram(
+                f"""
+            💰 New Backtest currently initialiser for  {asset["currency"]} {asset["spread"]}
+            """
+            )  
 
-        else:
-            asset["statut"] = False
-            print ("Process terminé, aucune conbinaison trouvé")
+            check = maj_asset_backtest(True, asset["currency"])
 
-        #if filtre_horaire():
-        profile_set()
+            if check is not True:
+                print ("erreur d'enregistrement d'asset")
+                send_telegram(
+                f"""
+                !!!  erreur d'enregistrement d'asset  !!!
+                """
+                )              
+
+            browse_chart(asset["currency"], "start", "MetaTrader 4 IC Markets Global")
+
+            result_MT4 = process_MT4(asset["currency"], asset["spread"])
+            if  (result_MT4):
+                asset["statut"] = True
+                print ("Process terminé, bot lancé")
+
+            else:
+                asset["statut"] = False
+                print ("Process terminé, aucune conbinaison trouvé")
+
+            if filtre_horaire():
+                profile_set()
 
     else:
         print ("en attente de la fin de la session")
+
+    maj_asset_backtest(True, "")
