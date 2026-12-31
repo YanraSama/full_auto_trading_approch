@@ -20,8 +20,8 @@ import requests
 from dotenv import load_dotenv
 from itertools import pairwise
 
-TELEGRAM_TOKEN = '8683705858:AAG8wu7H7GMKccksLQFxiXsGlq63h1PYUPU'
-TELEGRAM_CHAT_ID = '8483503112'
+TELEGRAM_TOKEN = XXXXXXX
+TELEGRAM_CHAT_ID = XXXXXXXX
 
 assets_config = {}
 assets_erased = []
